@@ -40,6 +40,18 @@ func limaVMType(conf config.Config) limaconfig.VMType {
 	return limaconfig.QEMU
 }
 
+// limaMountType returns the mount type Lima supports for vmType that is closest to mountType.
+func limaMountType(vmType limaconfig.VMType, mountType string) limaconfig.MountType {
+	switch strings.ToLower(mountType) {
+	case "ssh", "sshfs", "reversessh", "reverse-ssh", "reversesshfs", limaconfig.REVSSHFS:
+		return limaconfig.REVSSHFS
+	}
+	if vmType == limaconfig.VZ || vmType == limaconfig.Krunkit {
+		return limaconfig.VIRTIOFS
+	}
+	return limaconfig.NINEP
+}
+
 func newConf(ctx context.Context, conf config.Config) (l limaconfig.Config, err error) {
 	l.Arch = environment.Arch(conf.Arch).Value()
 
@@ -349,16 +361,7 @@ func newConf(ctx context.Context, conf config.Config) (l limaconfig.Config, err 
 		}
 	}
 
-	switch strings.ToLower(conf.MountType) {
-	case "ssh", "sshfs", "reversessh", "reverse-ssh", "reversesshfs", limaconfig.REVSSHFS:
-		l.MountType = limaconfig.REVSSHFS
-	default:
-		if l.VMType == limaconfig.VZ {
-			l.MountType = limaconfig.VIRTIOFS
-		} else { // qemu
-			l.MountType = limaconfig.NINEP
-		}
-	}
+	l.MountType = limaMountType(l.VMType, conf.MountType)
 
 	/*
 		provision scripts for disk actions

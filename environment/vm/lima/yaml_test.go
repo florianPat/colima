@@ -160,3 +160,26 @@ func Test_limaVMType(t *testing.T) {
 		})
 	}
 }
+
+func Test_limaMountType(t *testing.T) {
+	tests := []struct {
+		vmType    limaconfig.VMType
+		mountType string
+		want      limaconfig.MountType
+	}{
+		{vmType: limaconfig.QEMU, mountType: "9p", want: limaconfig.NINEP},
+		{vmType: limaconfig.QEMU, mountType: "sshfs", want: limaconfig.REVSSHFS},
+		{vmType: limaconfig.VZ, mountType: "virtiofs", want: limaconfig.VIRTIOFS},
+		{vmType: limaconfig.VZ, mountType: "sshfs", want: limaconfig.REVSSHFS},
+		{vmType: limaconfig.Krunkit, mountType: "virtiofs", want: limaconfig.VIRTIOFS},
+		{vmType: limaconfig.Krunkit, mountType: "9p", want: limaconfig.VIRTIOFS},
+		{vmType: limaconfig.Krunkit, mountType: "sshfs", want: limaconfig.REVSSHFS},
+	}
+	for _, tt := range tests {
+		t.Run(tt.vmType+"_"+tt.mountType, func(t *testing.T) {
+			if got := limaMountType(tt.vmType, tt.mountType); got != tt.want {
+				t.Errorf("limaMountType() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
