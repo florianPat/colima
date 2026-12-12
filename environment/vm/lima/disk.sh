@@ -23,7 +23,7 @@ if findmnt --noheadings --source "$DISK_PART" --target "$MOUNT_POINT" >/dev/null
 	exit 0
 fi
 
-if findmnt --noheadings --target "$MOUNT_POINT" >/dev/null 2>&1; then
+if findmnt --noheadings --mountpoint "$MOUNT_POINT" >/dev/null 2>&1; then
 	echo "Unexpected disk at mount point."
 	exit 1
 fi
