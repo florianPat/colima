@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"strings"
 )
 
 const daemonFile = "/etc/docker/daemon.json"
@@ -52,7 +53,7 @@ func resolveHostProxy(hostProxy, hostGateway string) string {
 	return hostProxy
 }
 
-func (d dockerRuntime) createDaemonFile(conf map[string]any, env map[string]string) error {
+func (d dockerRuntime) createDaemonFile(conf map[string]any, env map[string]string) (bool, error) {
 	if conf == nil {
 		conf = map[string]any{}
 	}
@@ -81,7 +82,7 @@ func (d dockerRuntime) createDaemonFile(conf map[string]any, env map[string]stri
 		proxyConf := map[string]any{}
 		hostGatewayIP, err := getHostGatewayIp(d, conf)
 		if err != nil {
-			return err
+			return false, err
 		}
 		if vars.http != "" {
 			proxyConf["http-proxy"] = resolveHostProxy(vars.http, hostGatewayIP)
@@ -97,25 +98,34 @@ func (d dockerRuntime) createDaemonFile(conf map[string]any, env map[string]stri
 
 	b, err := json.MarshalIndent(conf, "", "  ")
 	if err != nil {
-		return fmt.Errorf("error marshaling daemon.json: %w", err)
+		return false, fmt.Errorf("error marshaling daemon.json: %w", err)
 	}
-	return d.guest.Write(daemonFile, b)
+	return d.writeIfChanged(daemonFile, b)
 }
 
-func (d dockerRuntime) addHostGateway(conf map[string]any) error {
+// writeIfChanged writes the file only when its content differs and reports whether it did.
+func (d dockerRuntime) writeIfChanged(file string, b []byte) (bool, error) {
+	if current, err := d.guest.Read(file); err == nil && strings.TrimSpace(current) == strings.TrimSpace(string(b)) {
+		return false, nil
+	}
+	return true, d.guest.Write(file, b)
+}
+
+func (d dockerRuntime) addHostGateway(conf map[string]any) (bool, error) {
 	// get host-gateway ip from the guest
 	ip, err := getHostGatewayIp(d, conf)
 	if err != nil {
-		return err
+		return false, err
 	}
 
 	// set host-gateway ip as systemd service file
 	content := fmt.Sprintf(systemdUnitFileContent, ip)
-	if err := d.guest.Write(systemdUnitFilename, []byte(content)); err != nil {
-		return fmt.Errorf("error creating systemd unit file: %w", err)
+	changed, err := d.writeIfChanged(systemdUnitFilename, []byte(content))
+	if err != nil {
+		return changed, fmt.Errorf("error creating systemd unit file: %w", err)
 	}
 
-	return nil
+	return changed, nil
 }
 
 func (d dockerRuntime) reloadAndRestartSystemdService() error {

@@ -14,6 +14,7 @@ var containerdConf []byte
 
 func (d dockerRuntime) provisionContainerd(ctx context.Context) error {
 	a := d.Init(ctx)
+	changed := false
 
 	// containerd config
 	a.Add(func() error {
@@ -32,11 +33,14 @@ func (d dockerRuntime) provisionContainerd(ctx context.Context) error {
 			return fmt.Errorf("error writing %s: %w", containerdConfFile, err)
 		}
 
+		changed = true
 		return nil
 	})
 
 	a.Add(func() error {
-		// restart containerd service
+		if !changed {
+			return nil
+		}
 		return d.systemctl.Restart("containerd.service")
 	})
 

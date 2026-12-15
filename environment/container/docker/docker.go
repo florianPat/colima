@@ -58,11 +58,16 @@ func (d dockerRuntime) Provision(ctx context.Context) error {
 	// daemon.json
 	a.Add(func() error {
 		// these are not fatal errors
-		if err := d.createDaemonFile(conf.Docker, conf.Env); err != nil {
+		daemonChanged, err := d.createDaemonFile(conf.Docker, conf.Env)
+		if err != nil {
 			log.Warnln(err)
 		}
-		if err := d.addHostGateway(conf.Docker); err != nil {
+		unitChanged, err := d.addHostGateway(conf.Docker)
+		if err != nil {
 			log.Warnln(err)
+		}
+		if !daemonChanged && !unitChanged {
+			return nil
 		}
 		if err := d.reloadAndRestartSystemdService(); err != nil {
 			log.Warnln(err)
@@ -82,12 +87,12 @@ func (d dockerRuntime) Provision(ctx context.Context) error {
 func (d dockerRuntime) Start(ctx context.Context) error {
 	a := d.Init(ctx)
 
-	a.Retry("", time.Second, 60, func(int) error {
+	a.Retry("", 100*time.Millisecond, 600, func(int) error {
 		return d.systemctl.Start("docker.service")
 	})
 
 	// service startup takes few seconds, retry for a minute before giving up.
-	a.Retry("", time.Second, 60, func(int) error {
+	a.Retry("", 100*time.Millisecond, 600, func(int) error {
 		return d.guest.RunQuiet("sudo", "docker", "info")
 	})
 
