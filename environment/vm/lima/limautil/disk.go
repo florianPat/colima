@@ -38,7 +38,8 @@ func CreateDisk(size int) error {
 	name := config.CurrentProfile().ID
 
 	var buf bytes.Buffer
-	cmd := Limactl("disk", "create", name, "--size", fmt.Sprintf("%dGiB", size))
+	// Lima's default qcow2 needs qemu-img, which krunkit and vz hosts often lack.
+	cmd := Limactl("disk", "create", name, "--size", fmt.Sprintf("%dGiB", size), "--format", "raw")
 	cmd.Stderr = &buf
 	cmd.Stdout = &buf
 
